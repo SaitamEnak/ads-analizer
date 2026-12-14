@@ -1,0 +1,1184 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ads Analizer · Meta</title>
+<style>
+  /* Estilo inspirado en el Administrador de anuncios: claro, tabla densa, separadores finos. */
+  :root {
+    --bg: #f0f2f5; --panel: #fff; --text: #1c2b33; --muted: #65676b; --line: #dddfe2; --line2: #ebedf0;
+    --accent: #0a66d8; --accent-bg: #e7f0fd; --good: #31a24c; --bad: #e41e3f; --warn: #f0a20b;
+    --zebra: #f7f8fa; --hover: #eef3fb; --l0: #f2f6fd; --l1: #fafbfc;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.35 "Helvetica Neue", Helvetica, "Segoe UI", Arial, sans-serif; background: var(--bg); color: var(--text); }
+  header { position: sticky; top: 0; z-index: 5; background: var(--panel); border-bottom: 1px solid var(--line); padding: 10px 16px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  header h1 { font-size: 16px; font-weight: 700; margin: 0 10px 0 0; }
+  select, input, button, a.btn { font: inherit; font-size: 14px; color: var(--text); background: var(--panel); border: 1px solid #ced0d4; border-radius: 6px; padding: 0 12px; height: 36px; }
+  input[type="checkbox"] { height: auto; }
+  button, a.btn { cursor: pointer; text-decoration: none; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; }
+  button:hover, a.btn:hover { background: #f2f2f2; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.primary:hover { background: #0857bd; }
+  button[aria-pressed="true"] { background: var(--accent-bg); border-color: var(--accent); color: var(--accent); }
+  #toast { display: none; position: fixed; right: 16px; bottom: 16px; z-index: 60; max-width: 480px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 28px rgba(0,0,0,.18); padding: 12px 44px 12px 14px; }
+  #toast.show { display: block; }
+  #toast a { color: var(--accent); font-weight: 700; }
+  #toast .x { position: absolute; top: 6px; right: 6px; width: 30px; height: 30px; padding: 0; justify-content: center; border: none; font-size: 18px; font-weight: 400; }
+  .acct { position: relative; }
+  #account { max-width: 280px; }
+  #account .lbl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #account .caret { color: var(--muted); font-size: 11px; }
+  .acct-pop { display: none; position: absolute; top: 42px; left: 0; z-index: 30; width: 340px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 28px rgba(0,0,0,.18); padding: 10px; }
+  .acct-pop.show { display: block; }
+  #acctQ { width: 100%; }
+  .acct-q { display: flex; gap: 6px; align-items: center; margin: 8px 0; }
+  .acct-q button { height: 28px; font-size: 13px; }
+  .acct-q .muted { margin-left: auto; font-size: 12px; }
+  #acctList { max-height: 50vh; overflow: auto; border-top: 1px solid var(--line2); }
+  #acctList .pg { padding: 4px 0; border-bottom: 1px solid var(--line2); }
+  #acctList .opt { display: flex; align-items: center; gap: 8px; padding: 5px 4px; cursor: pointer; border-radius: 4px; }
+  #acctList .opt:hover { background: var(--hover); }
+  #acctList .opt input { height: auto; }
+  #acctList .pf .muted { margin-left: auto; font-size: 12px; }
+  #acctList .ac { padding-left: 26px; }
+  #acctList .ac .badge { margin-left: auto; }
+  .acct-ft { display: flex; justify-content: flex-end; padding-top: 8px; }
+  button:disabled { opacity: .6; cursor: wait; }
+  label.chk { display: flex; gap: 6px; align-items: center; color: var(--text); }
+  .spacer { flex: 1; }
+  #status { color: var(--muted); font-size: 12px; }
+  main { padding: 16px 16px 40px; }
+  #sumBar { display: flex; align-items: center; gap: 10px; width: 100%; height: auto; padding: 6px 2px; margin-bottom: 6px; background: none; border: none; font-weight: 700; color: var(--text); cursor: pointer; text-align: left; }
+  #sumBar:hover { color: var(--accent); }
+  #sumBar .car { display: inline-block; width: 14px; transition: transform .15s; }
+  #sumBar .mini { font-weight: 400; font-size: 13px; color: var(--muted); display: none; }
+  body.sum-off #sumBar .car { transform: rotate(-90deg); }
+  body.sum-off #sumBar .mini { display: inline; }
+  body.sum-off #summary { display: none; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px; margin-bottom: 12px; }
+  .kpi { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; }
+  .kpi .l { color: var(--muted); font-size: 12px; }
+  .kpi .v { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; margin-top: 2px; }
+  .funnel-box { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; margin-bottom: 12px; }
+  .funnel-h { font-weight: 700; margin-bottom: 10px; }
+  .funnel-h .muted { font-weight: 400; font-size: 12px; }
+  .funnel-row { display: flex; align-items: stretch; gap: 4px; overflow-x: auto; }
+  .stage { flex: 1 1 0; min-width: 120px; background: var(--zebra); border: 1px solid var(--line2); border-radius: 6px; padding: 10px; }
+  .stage .l { color: var(--muted); font-size: 12px; }
+  .stage .v { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; margin: 2px 0; }
+  .stage .c { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .step { flex: none; width: 84px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+  .step .rate { font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
+  .step .from { font-size: 10px; color: var(--muted); line-height: 1.2; }
+  .step .arrow { color: var(--muted); font-size: 16px; }
+  .errors { background: #fdecee; border: 1px solid var(--bad); color: #b3132f; border-radius: 8px; padding: 10px 14px; margin-bottom: 12px; }
+  .errors:empty { display: none; }
+  .tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; background: var(--panel); border: 1px solid var(--line); border-bottom: none; border-radius: 8px 8px 0 0; padding: 10px 12px; }
+  .wrap { overflow: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 0 0 8px 8px; max-height: calc(100vh - 150px); }
+  table { border-collapse: separate; border-spacing: 0; width: 100%; font-variant-numeric: tabular-nums; }
+  th, td { padding: 8px 12px; white-space: nowrap; text-align: right; vertical-align: top; }
+  td { border-bottom: 1px solid var(--line2); height: 46px; }
+  td .sub { display: block; color: var(--muted); font-size: 12px; font-weight: 400; margin-top: 2px; }
+  th { position: sticky; top: 0; background: var(--panel); z-index: 2; font-size: 14px; color: var(--text); font-weight: 700; cursor: pointer; user-select: none;
+       white-space: normal; vertical-align: top; text-align: left; min-width: 118px; line-height: 1.25; border-bottom: 1px solid var(--line); border-right: 1px solid var(--line2); height: 62px; }
+  th .arr { color: var(--muted); font-weight: 400; margin-left: 4px; }
+  th.sorted { color: var(--accent); }
+  th.sorted .arr { color: var(--accent); }
+  th:first-child, td:first-child { position: sticky; left: 0; text-align: left; min-width: 380px; max-width: 480px; border-right: 1px solid var(--line); }
+  th:first-child { z-index: 3; cursor: default; }
+  td:first-child { background: inherit; }
+  td.st { text-align: left; }
+  tbody tr { background: var(--panel); }
+  tbody tr:nth-child(even) { background: var(--zebra); }
+  tr.lv0 { background: var(--l0) !important; font-weight: 700; }
+  tr.lv1 { background: var(--l1) !important; font-weight: 700; }
+  tr.day { background: #fcfdff !important; font-weight: 400; }
+  tr.day td { height: 34px; padding-top: 6px; padding-bottom: 6px; font-size: 13px; }
+  tr.day td:first-child { color: var(--muted); }
+  tr.day .sem { font-weight: 600; }
+  tr.day.today { background: var(--accent-bg) !important; }
+  tr.day.today td:first-child { color: var(--accent); font-weight: 700; box-shadow: inset 3px 0 0 var(--accent); }
+  tr.day.today .hoy { margin-left: 8px; padding: 1px 6px; border-radius: 4px; background: var(--accent); color: #fff; font-size: 11px; font-weight: 700; }
+  tbody tr:hover { background: var(--hover) !important; }
+  tfoot td { position: sticky; bottom: 0; background: var(--panel); border-top: 1px solid var(--line); border-bottom: none; font-weight: 700; z-index: 2; }
+  tfoot td:first-child { z-index: 3; font-weight: 400; color: var(--text); background: var(--panel); }
+  .name { display: flex; align-items: center; gap: 8px; overflow: hidden; }
+  .name .t { overflow: hidden; text-overflow: ellipsis; }
+  .name .sub { color: var(--muted); font-size: 12px; font-weight: 400; display: block; overflow: hidden; text-overflow: ellipsis; }
+  .tog { width: 18px; flex: none; color: var(--muted); cursor: pointer; text-align: center; }
+  .thumb { width: 46px; height: 46px; margin: -8px 0; object-fit: cover; flex: none; background: var(--line2); cursor: zoom-in; }
+  .thumb:hover { outline: 2px solid var(--accent); outline-offset: -2px; }
+  #lb { position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,.78); display: none; align-items: center; justify-content: center; padding: 24px; }
+  #lb.show { display: flex; }
+  #lb .box { background: var(--panel); border-radius: 10px; max-width: min(92vw, 1100px); max-height: 94vh; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 10px 40px rgba(0,0,0,.4); }
+  #lb .top { display: flex; align-items: center; gap: 10px; padding: 10px 12px 10px 16px; border-bottom: 1px solid var(--line); }
+  #lb .top .n { font-weight: 700; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #lb .top .s { color: var(--muted); font-size: 12px; font-weight: 400; display: block; }
+  #lb .img { position: relative; background: #000; display: flex; align-items: center; justify-content: center; min-width: 320px; min-height: 320px; }
+  #lb img { display: block; max-width: min(92vw, 1100px); max-height: calc(94vh - 60px); object-fit: contain; }
+  #lb .play { position: absolute; width: 72px; height: 72px; border-radius: 50%; background: rgba(0,0,0,.55); color: #fff; font-size: 30px; display: flex; align-items: center; justify-content: center; text-decoration: none; padding-left: 6px; }
+  #lb .msg { position: absolute; bottom: 10px; left: 0; right: 0; text-align: center; color: #ddd; font-size: 12px; }
+  #lb .x { width: 36px; padding: 0; justify-content: center; font-size: 20px; font-weight: 400; }
+  .sw { flex: none; width: 34px; height: 18px; border-radius: 99px; background: #bcc0c4; position: relative; cursor: help; }
+  .sw::after { content: ''; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.3); }
+  .sw.on { background: var(--accent); }
+  .sw.on::after { left: 18px; }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #bcc0c4; margin-right: 8px; vertical-align: 1px; }
+  .dot.on { background: var(--good); }
+  .badge { font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 4px; background: var(--line2); color: var(--muted); flex: none; }
+  .role { font-size: 10.5px; font-weight: 800; letter-spacing: .3px; padding: 2px 6px; border-radius: 4px; flex: none; cursor: help; }
+  .role.tof { background: #e7f0ff; color: #0a4fb0; } .role.bof { background: #e3f5e8; color: #1a7a33; } .role.mixto { background: var(--line2); color: var(--muted); }
+  .sem { display: inline-flex; align-items: center; gap: 5px; font-weight: 700; }
+  .sem::before { content: ''; width: 8px; height: 8px; border-radius: 50%; flex: none; background: currentColor; }
+  .sem.g { color: #1f8a3a; } .sem.y { color: #c57f00; } .sem.r { color: var(--bad); }
+  #semCfg { display: none; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; margin-bottom: 8px; font-size: 13px; }
+  #semCfg.show { display: block; }
+  #semCfg .grid { display: flex; flex-wrap: wrap; gap: 10px 22px; margin: 6px 0; align-items: center; }
+  #semCfg label { display: inline-flex; align-items: center; gap: 6px; }
+  #semCfg input { width: 76px; }
+  .legend { font-size: 12px; color: var(--muted); display: inline-flex; gap: 10px; align-items: center; }
+  .viewsel { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; }
+  .viewsel select { font-weight: 600; max-width: 240px; }
+  .sepv { width: 1px; height: 24px; background: var(--line); margin: 0 4px; }
+  .modal { position: fixed; inset: 0; z-index: 40; background: rgba(0,0,0,.45); display: none; align-items: center; justify-content: center; padding: 24px; }
+  .modal.show { display: flex; }
+  .modal .box { background: var(--panel); border-radius: 10px; width: min(920px, 96vw); max-height: 92vh; display: flex; flex-direction: column; box-shadow: 0 10px 40px rgba(0,0,0,.3); }
+  .modal .hd { padding: 14px 18px; border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 10px; }
+  .modal .hd b { font-size: 16px; flex: 1; }
+  .modal .bd { display: grid; grid-template-columns: 1fr 1fr; min-height: 0; flex: 1; }
+  .modal .pane { padding: 12px 18px; overflow: auto; max-height: 62vh; }
+  .modal .pane + .pane { border-left: 1px solid var(--line); background: var(--zebra); }
+  #cm { z-index: 45; }
+  #cm .box { width: min(680px, 96vw); }
+  #cm .body { padding: 14px 18px; display: flex; flex-direction: column; gap: 10px; overflow: auto; }
+  #cm label.f { display: flex; flex-direction: column; gap: 4px; font-weight: 600; font-size: 13px; }
+  #cm textarea { font: 13px/1.5 ui-monospace, Consolas, monospace; min-height: 64px; padding: 8px; border: 1px solid var(--line); border-radius: 6px; resize: vertical; }
+  #cmSearch { width: 100%; margin-bottom: 6px; }
+  #cmChips { display: flex; flex-direction: column; gap: 6px; max-height: 220px; overflow: auto; }
+  #cmChips .cg { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+  #cmChips .cgt { width: 100%; font-size: 11px; font-weight: 600; color: var(--muted, #888); text-transform: uppercase; letter-spacing: .03em; }
+  #cmChips button { height: 24px; padding: 0 8px; font-size: 12px; font-weight: 400; border-radius: 99px; }
+  #cmOps button { height: 26px; min-width: 32px; padding: 0 8px; font-family: ui-monospace, Consolas, monospace; }
+  #cmPreview { font-size: 13px; padding: 8px 10px; border-radius: 6px; background: var(--zebra); }
+  .addc { width: 100%; margin: 4px 0 8px; justify-content: center; }
+  .opt .ed { margin-left: auto; height: 22px; padding: 0 6px; font-size: 12px; border: none; background: none; color: var(--accent); }
+  .modal .ft { padding: 12px 18px; border-top: 1px solid var(--line); display: flex; gap: 8px; align-items: center; }
+  .modal h4 { margin: 10px 0 4px; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .03em; }
+  .modal .opt { display: flex; align-items: center; gap: 8px; padding: 4px 0; cursor: pointer; }
+  .modal .opt input { height: auto; }
+  #veFilter { width: 100%; margin-bottom: 4px; }
+  #veName { flex: 1; max-width: 320px; }
+  #veList { list-style: none; margin: 0; padding: 0; }
+  #veList li { display: flex; align-items: center; gap: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px 4px 10px; margin-bottom: 4px; cursor: grab; }
+  #veList li.drag { opacity: .4; }
+  #veList li.over { border-color: var(--accent); box-shadow: 0 -2px 0 var(--accent); }
+  #veList li .lbl { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #veList li .grip { color: var(--muted); }
+  #veList li button { height: 26px; width: 26px; padding: 0; justify-content: center; font-weight: 400; }
+  .danger { color: var(--bad) !important; }
+  .muted { color: var(--muted); }
+  .trunc { display: inline-block; max-width: 120px; overflow: hidden; text-overflow: ellipsis; vertical-align: top; }
+  .empty { padding: 40px; text-align: center; color: var(--muted); }
+  #custom { display: none; gap: 6px; align-items: center; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Ads Analizer</h1>
+  <select id="preset"></select>
+  <span id="custom">
+    <input type="date" id="since"> → <input type="date" id="until">
+  </span>
+  <div class="acct" id="acctWrap">
+    <button id="account" type="button" aria-haspopup="true" aria-expanded="false" title="Elegir una o varias cuentas publicitarias"><span class="lbl">Todas las cuentas</span><span class="caret">▾</span></button>
+    <div class="acct-pop" id="acctPop" role="dialog" aria-label="Cuentas publicitarias">
+      <input type="search" id="acctQ" placeholder="Buscar cuenta o portfolio…">
+      <div class="acct-q"><button type="button" id="acctAll">Todas</button><button type="button" id="acctNone">Ninguna</button><span class="muted" id="acctCount"></span></div>
+      <div id="acctList"></div>
+      <div class="acct-ft"><button type="button" class="primary" id="acctApply">Aplicar</button></div>
+    </div>
+  </div>
+  <button class="primary" id="refresh">Actualizar</button>
+  <label class="chk"><input type="checkbox" id="onlyActive"> Solo activas hoy</label>
+  <input type="search" id="q" placeholder="Buscar campaña, anuncio…" size="24">
+  <span class="spacer"></span>
+  <span id="status"></span>
+  <button id="hide" aria-pressed="false" title="Reemplaza nombres de portfolios, cuentas y campañas por Portfolio 1, Cuenta 1…">Ocultar nombres</button>
+  <button class="primary" id="sheets" title="Crea una pestaña nueva en tu planilla con lo que estás viendo">Exportar a Google Sheets</button>
+  <a class="btn" id="csv" href="#" title="Descargar CSV">CSV</a>
+</header>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<main>
+  <div class="errors" id="errors"></div>
+  <button id="sumBar" type="button" aria-expanded="true" title="Mostrar u ocultar las métricas de arriba"><span class="car">▾</span>Resumen del período<span class="mini" id="sumMini"></span></button>
+  <div id="summary">
+    <div class="kpis" id="kpis"></div>
+    <div id="funnel"></div>
+  </div>
+  <div id="semCfg">
+    <b>Umbrales del semáforo</b>
+    <div class="grid">
+      <label>ROAS bueno desde <input type="number" step="0.1" min="0" data-k="roasGood"></label>
+      <label>ROAS malo por debajo de <input type="number" step="0.1" min="0" data-k="roasBad"></label>
+      <label>CTR bueno desde (%) <input type="number" step="0.1" min="0" data-k="ctrGood"></label>
+      <label>CTR malo por debajo de (%) <input type="number" step="0.1" min="0" data-k="ctrBad"></label>
+      <label>Tolerancia de costos (±%) <input type="number" step="5" min="0" data-k="tol"></label>
+      <button id="semaReset">Valores por defecto</button>
+    </div>
+    <div class="muted">ROAS y CTR se juzgan por los umbrales fijos. Los costos (coste por resultado, por carrito, CPM, CPC, CPV) y el valor promedio de compra
+      se comparan contra el nivel de arriba: el anuncio contra su campaña, la campaña contra su cuenta y la cuenta contra el total de su moneda.
+      Si está más de la tolerancia por debajo (costos) es verde, más de la tolerancia por encima es rojo, y en el medio amarillo.</div>
+  </div>
+  <div class="tools">
+    <label class="viewsel">Columnas: <select id="view" title="Elegí qué métricas ver"></select></label>
+    <button id="viewEdit" title="Elegir y ordenar las métricas de esta vista">Personalizar columnas</button>
+    <label class="viewsel">Desglose: <select id="breakdown" title="Dividir cada fila por fecha"><option value="">Ninguno</option><option value="dia">Por día</option></select></label>
+    <label class="viewsel" title="TOF = trae gente nueva (gasta mucho, CPM bajo, CPA alto) · BOF = cierra ventas (CPA bajo, CPM y frecuencia más altos). Se calcula por conjunto, comparando con los demás conjuntos de ventas de la cuenta.">Rol: <select id="roleFilter"><option value="">Todos</option><option value="tof">TOF · Top of Funnel</option><option value="bof">BOF · Bottom of Funnel</option><option value="mixto">Sin rol claro</option></select></label>
+    <span class="sepv"></span>
+    <span class="viewsel" title="Mostrar u ocultar las filas de un nivel sin ocultar las de abajo">Niveles:</span>
+    <button class="lvl" data-l="1" aria-pressed="true" title="Filas de cuentas publicitarias">Cuentas</button>
+    <button class="lvl" data-l="2" aria-pressed="true" title="Filas de campañas">Campañas</button>
+    <button class="lvl" data-l="3" aria-pressed="true" title="Filas de anuncios">Anuncios</button>
+    <span class="sepv"></span>
+    <button id="expandAll">Expandir todo</button>
+    <button id="collapseAll">Colapsar todo</button>
+    <button id="sema" aria-pressed="false" title="Colorea las métricas en verde / amarillo / rojo">Semáforo</button>
+    <button id="semaAdj" title="Cambiar los umbrales del semáforo">Ajustar umbrales</button>
+    <span class="legend" id="legend"><span class="sem g">bien</span><span class="sem y">regular</span><span class="sem r">mal</span></span>
+    <span class="spacer"></span><span class="muted" style="font-size:12px">Clic en una columna para ordenar · clic en una imagen para agrandarla</span>
+  </div>
+  <div class="wrap"><table><thead id="thead"></thead><tbody id="tbody"></tbody><tfoot id="tfoot"></tfoot></table></div>
+</main>
+<div class="modal" id="ve" role="dialog" aria-modal="true" aria-label="Personalizar columnas">
+  <div class="box">
+    <div class="hd"><b>Personalizar columnas</b><label>Nombre de la vista <input id="veName" maxlength="60"></label></div>
+    <div class="bd">
+      <div class="pane"><input type="search" id="veFilter" placeholder="Buscar métrica…"><div id="veAvail"></div></div>
+      <div class="pane"><h4 id="veCount"></h4><ul id="veList"></ul><div class="muted" style="font-size:12px">Arrastrá para cambiar el orden.</div></div>
+    </div>
+    <div class="ft">
+      <button id="veDelete" class="danger">Eliminar vista</button>
+      <span class="spacer"></span>
+      <button id="veCancel">Cancelar</button>
+      <button id="veSaveNew">Guardar como vista nueva</button>
+      <button id="veSave" class="primary">Aplicar</button>
+    </div>
+  </div>
+</div>
+<div class="modal" id="cm" role="dialog" aria-modal="true" aria-label="Métrica personalizada">
+  <div class="box">
+    <div class="hd"><b id="cmTitle">Nueva métrica personalizada</b></div>
+    <div class="body">
+      <label class="f">Nombre <input id="cmName" maxlength="60" placeholder="Ej: Ganancia"></label>
+      <label class="f">Fórmula
+        <textarea id="cmFormula" spellcheck="false" placeholder="Ej: [Valor de conversión de compras] - [Importe gastado]"></textarea></label>
+      <div id="cmOps"><button type="button" data-op=" + ">+</button> <button type="button" data-op=" - ">−</button> <button type="button" data-op=" * ">×</button> <button type="button" data-op=" / ">÷</button> <button type="button" data-op="(">(</button> <button type="button" data-op=")">)</button> <button type="button" data-op=" * 100">× 100</button></div>
+      <div><div class="muted" style="font-size:12px;margin-bottom:4px">Buscá una métrica y hacé clic (o Enter) para sumarla a la fórmula:</div>
+        <input type="search" id="cmSearch" placeholder="Buscar métrica… (ej: reproducciones 3, impresiones, coste compra)" autocomplete="off"><div id="cmChips"></div></div>
+      <label class="f">Formato <select id="cmType"><option value="money">Moneda</option><option value="int">Número entero</option><option value="dec">Número con decimales</option><option value="pct">Porcentaje</option></select></label>
+      <div id="cmPreview"></div>
+    </div>
+    <div class="ft">
+      <button id="cmDelete" class="danger">Eliminar métrica</button>
+      <span class="spacer"></span>
+      <button id="cmCancel">Cancelar</button>
+      <button id="cmSave" class="primary">Guardar métrica</button>
+    </div>
+  </div>
+</div>
+<div id="lb" role="dialog" aria-modal="true" aria-label="Creativo"><div class="box"><div class="top"><span class="n" id="lbName"></span><a class="btn" id="lbLink" target="_blank" rel="noopener">Ver en Meta ↗</a><button class="x" id="lbClose" title="Cerrar (Esc)">×</button></div><div class="img"><img id="lbImg" alt=""><a class="play" id="lbPlay" target="_blank" rel="noopener" title="Ver el video en Meta">▶</a><div class="msg" id="lbMsg"></div></div></div></div>
+
+<script>
+// METRIC_DEFS lo inyecta el servidor desde src/catalog.js (todas las métricas numéricas de Meta).
+const METRIC_DEFS = /*METRICS*/[];
+// Semáforo: umbrales por defecto (se cambian desde "Ajustar umbrales" y se recuerdan).
+const SEMA_DEFAULTS = { roasGood: 2, roasBad: 1, ctrGood: 1.5, ctrBad: 1, tol: 20 };
+// Métricas comparadas contra el nivel de arriba: -1 = menor es mejor (costos), 1 = mayor es mejor.
+const SEMA_RELATIVE = Object.fromEntries(METRIC_DEFS.filter((m) => m.better).map((m) => [m.key, m.better]));
+
+/** Devuelve 'g' | 'y' | 'r' o null (sin color) para una métrica de una fila. */
+function semaClass(key, v, m, ref) {
+  if (!state.sema || v == null) return null;
+  const c = state.semaCfg;
+  if (key === 'roas') return v >= c.roasGood ? 'g' : v < c.roasBad ? 'r' : 'y';
+  if (key === 'ctr') return v >= c.ctrGood ? 'g' : v < c.ctrBad ? 'r' : 'y';
+  const dir = SEMA_RELATIVE[key];
+  if (!dir || !ref) return null;
+  const base = ref[key];
+  if (!base) return null;
+  // El coste por resultado solo se compara si los dos optimizan por el mismo resultado.
+  if (key === 'cost_per_result' && (!m?.result_type || m.result_type !== ref.result_type)) return null;
+  const diff = ((v - base) / base) * 100 * dir; // positivo = mejor que el nivel de arriba
+  const tol = c.tol;
+  return diff >= tol ? 'g' : diff <= -tol ? 'r' : 'y';
+}
+const semaWrap = (cls, html) => (cls ? `<span class="sem ${cls}">${html}</span>` : html);
+
+// ---- Catálogo de métricas disponibles para armar vistas ----
+// g = grupo en el editor, t = formato.
+const CATALOG = [
+  { key: 'status', label: 'Entrega', t: 'status', g: 'Configuración' },
+  { key: 'budget', label: 'Presupuesto', t: 'budget', g: 'Configuración' },
+  { key: 'role', label: 'Rol en el embudo', t: 'role', g: 'Configuración' },
+  ...METRIC_DEFS.map(({ key, label, t, g }) => ({ key, label, t, g })),
+];
+const BY_KEY = Object.fromEntries(CATALOG.map((c) => [c.key, c]));
+
+// ---- Métricas personalizadas (fórmulas sobre las demás; ver src/formula.js) ----
+let F = null; // módulo de fórmulas (compartido con el servidor)
+const formulaReady = import('/formula.js').then((m) => { F = m; registerCustoms(); });
+let customs = JSON.parse(localStorage.getItem('aa.custom') || '[]'); // [{ key, label, formula, expr, t }]
+const BASE_METRICS = () => CATALOG.filter((c) => !c.custom && F?.FORMULA_VARS.includes(c.key));
+/** "[Importe gastado] / [Compras]" -> "spend / purchases" */
+function toExpr(formula) {
+  return formula.replace(/\[([^\]]+)\]/g, (_, label) => {
+    const c = BASE_METRICS().find((x) => norm(x.label) === norm(label));
+    if (!c) throw new Error(`No conozco la métrica [${label}]`);
+    return c.key;
+  });
+}
+function registerCustoms() {
+  for (let i = CATALOG.length - 1; i >= 0; i--) if (CATALOG[i].custom) { delete BY_KEY[CATALOG[i].key]; CATALOG.splice(i, 1); }
+  for (const c of customs) {
+    const col = { key: c.key, label: c.label, t: c.t, g: 'Personalizadas', custom: true };
+    CATALOG.push(col);
+    BY_KEY[c.key] = col;
+  }
+  COLUMNS = colsOf(currentView());
+}
+const saveCustoms = () => localStorage.setItem('aa.custom', JSON.stringify(customs));
+/** Calcula las métricas personalizadas en todo el reporte cargado. */
+function applyCustoms() {
+  if (!F || !report) return;
+  const defs = [];
+  for (const c of customs) { try { defs.push({ key: c.key, fn: F.compileFormula(c.expr) }); } catch { /* fórmula rota: queda vacía */ } }
+  F.applyCustom(report, defs);
+}
+/** Parámetro para los exportes: solo las personalizadas que usa la vista. */
+function customParam() {
+  const used = customs.filter((c) => currentView().cols.includes(c.key)).map(({ key, label, expr, t }) => ({ key, label, expr, t }));
+  return used.length ? '&custom=' + encodeURIComponent(JSON.stringify(used)) : '';
+}
+
+// Vistas de fábrica (no se borran; se pueden duplicar y editar la copia).
+const BUILTIN_VIEWS = [
+  { id: 'b:metodo', name: 'Método', builtin: true, cols: ['status', 'cost_per_result', 'budget', 'spend', 'add_to_cart', 'initiate_checkout',
+    'purchases', 'cost_per_atc', 'revenue', 'roas', 'ctr', 'cpm', 'cpc', 'cpv', 'clicks', 'aov'] },
+  { id: 'b:rend', name: 'Rendimiento', builtin: true, cols: ['status', 'results', 'cost_per_result', 'budget', 'spend', 'impressions',
+    'reach', 'frequency', 'cpm', 'clicks', 'ctr', 'cpc'] },
+  { id: 'b:embudo', name: 'Embudo', builtin: true, cols: ['status', 'spend', 'clicks', 'cpc', 'landing_page_views', 'cpv', 'lp_rate',
+    'add_to_cart', 'cost_per_atc', 'initiate_checkout', 'cost_per_ic', 'purchases', 'cpa', 'conv_rate', 'checkout_rate', 'roas'] },
+];
+let userViews = JSON.parse(localStorage.getItem('aa.views') || '[]');
+let viewId = localStorage.getItem('aa.view') || BUILTIN_VIEWS[0].id;
+const allViews = () => [...BUILTIN_VIEWS, ...userViews];
+const currentView = () => allViews().find((v) => v.id === viewId) ?? BUILTIN_VIEWS[0];
+const colsOf = (v) => v.cols.map((k) => BY_KEY[k]).filter(Boolean);
+let COLUMNS = colsOf(currentView());
+const saveViews = () => {
+  localStorage.setItem('aa.views', JSON.stringify(userViews));
+  localStorage.setItem('aa.view', viewId);
+};
+// Nombre del tipo de resultado (el evento por el que optimiza la campaña).
+const RESULT_LABELS = {
+  purchase: 'compra', omni_purchase: 'compra', 'offsite_conversion.fb_pixel_purchase': 'compra',
+  link_click: 'clic en el enlace', landing_page_view: 'visita', post_engagement: 'interacción',
+  lead: 'lead', 'offsite_conversion.fb_pixel_lead': 'lead', 'onsite_conversion.lead_grouped': 'lead',
+  'offsite_conversion.fb_pixel_initiate_checkout': 'pago iniciado', 'offsite_conversion.fb_pixel_add_to_cart': 'carrito',
+  video_view: 'reproducción', reach: 'persona alcanzada', impressions: 'impresión',
+};
+const resultLabel = (t) => {
+  if (!t) return '';
+  const k = t.replace(/^actions:/, '');
+  return RESULT_LABELS[k] ?? k.replace(/^offsite_conversion\.fb_pixel_/, '').replace(/_/g, ' ');
+};
+
+const $ = (id) => document.getElementById(id);
+/** Texto sin mayúsculas ni tildes, para buscar ("reproduccion" encuentra "Reproducción"). */
+const norm = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+/** Todas las palabras de la búsqueda tienen que aparecer (en cualquier orden): "3 seg video" encuentra la de 3 segundos. */
+const metricMatch = (label, q) => { const l = norm(label); return norm(q).split(/\s+/).every((w) => l.includes(w)); };
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const nf = (d) => new Intl.NumberFormat('es-AR', { minimumFractionDigits: d, maximumFractionDigits: d });
+const F0 = nf(0), F2 = nf(2);
+const moneyFmt = {};
+const money = (v, cur) => {
+  if (!cur) return F2.format(v);
+  try { return (moneyFmt[cur] ??= new Intl.NumberFormat('es-AR', { style: 'currency', currency: cur, currencyDisplay: 'narrowSymbol' })).format(v); }
+  catch { return F2.format(v) + ' ' + cur; }
+};
+
+// Texto de "Entrega" como lo muestra el Administrador de anuncios.
+const DELIVERY = {
+  pausada: 'Desactivada', pausado: 'Desactivado', 'campaña pausada': 'Campaña desactivada',
+  'conjunto pausado': 'Conjunto desactivado', activa: 'Activa', activo: 'Activo',
+};
+const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : '');
+const deliveryText = (n) => (n.active ? (n.isAd ? 'Activo' : 'Activa') : DELIVERY[n.status] ?? cap(n.status));
+const budgetSub = (b) => cap(b.type) + (b.level === 'conjuntos' ? ' · conjuntos' : '');
+
+// Rol TOF/BOF (lo calcula el servidor por conjunto de anuncios; ver src/roles.js).
+const ROLE_LABEL = { tof: 'TOF', bof: 'BOF', mixto: 'Sin rol claro' };
+const ROLE_LONG = { tof: 'Top of Funnel: trae gente nueva y genera carritos; no le exijas ventas.', bof: 'Bottom of Funnel: rescata carritos y cierra la venta con CPA bajo.', mixto: 'Las métricas no se inclinan claramente hacia ningún lado.' };
+const roleOf = (n) => (typeof n?.role === 'string' ? n.role : n?.role?.role) ?? null;
+function roleTitle(n) {
+  const r = n.role;
+  if (typeof r === 'string') return `Todos los anuncios de esta campaña son ${ROLE_LABEL[r]}. ${ROLE_LONG[r]}`;
+  const sig = r.signals.map((x) => `${x.v > 0 ? '↑ TOF' : '↓ BOF'}  ${x.text}`).join('\n');
+  return `${ROLE_LABEL[r.role]} · ${ROLE_LONG[r.role]}\n${r.level === 'anuncio' ? `Comparado con los otros anuncios del conjunto ${r.adset ?? ''} (la cuenta tiene un solo conjunto de ventas)` : `Conjunto: ${r.adset ?? '—'}, comparado con los demás conjuntos de la cuenta`} · puntaje ${F2.format(r.score)}\n${sig || 'Métricas parecidas a la mediana de la cuenta.'}`;
+}
+const roleBadge = (n) => (roleOf(n) ? `<span class="role ${roleOf(n)}" title="${esc(roleTitle(n))}">${esc(ROLE_LABEL[roleOf(n)])}</span>` : '');
+
+function fmt(col, v, cur, node, ref) {
+  if (col.t === 'role') return roleBadge(node) || '<span class="muted">—</span>';
+  if (col.t === 'status') {
+    if (!node?.status) return '';
+    return `<span class="dot ${node.active ? 'on' : ''}"></span>${esc(deliveryText(node))}`;
+  }
+  if (col.t === 'budget') {
+    if (node?.budget) return `${money(node.budget.amount, cur)}<span class="sub">${esc(budgetSub(node.budget))}</span>`;
+    if (node?.cbo) return '<span class="muted trunc" title="Con el presupuesto de la campaña (CBO)">Con el presupuesto de la campaña</span>';
+    return '<span class="muted">—</span>';
+  }
+  if (col.t === 'result') {
+    const m = node?.metrics;
+    if (m?.result_type === 'mixto') return '<span class="muted" title="Las campañas optimizan por resultados distintos">varios</span>';
+    if (v == null) return '<span class="muted">—</span>';
+    return `${semaWrap(semaClass(col.key, v, m, ref), money(v, cur))}<span class="sub">Por ${esc(resultLabel(m?.result_type))}</span>`;
+  }
+  if (v == null) return '<span class="muted">—</span>';
+  let s;
+  switch (col.t) {
+    case 'money': s = money(v, cur); break;
+    case 'int': s = F0.format(v); break;
+    case 'pct': s = F2.format(v) + '%'; break;
+    case 'sec': s = F2.format(v) + ' s'; break;
+    default: s = F2.format(v);
+  }
+  return semaWrap(semaClass(col.key, v, node?.metrics, ref), s);
+}
+
+let report = null;
+let sortKey = 'spend', sortDir = -1;
+const open = new Set();
+const seen = new Set();
+let accIndex = [];
+// Preferencias que se recuerdan entre visitas.
+const state = {
+  ids: JSON.parse(localStorage.getItem('aa.ids') || '[]'),
+  hide: localStorage.getItem('aa.hide') === '1',
+  sema: localStorage.getItem('aa.sema') !== '0', // prendido por defecto
+  breakdown: localStorage.getItem('aa.breakdown') || '',
+  semaCfg: { ...SEMA_DEFAULTS, ...JSON.parse(localStorage.getItem('aa.semaCfg') || '{}') },
+};
+const save = () => {
+  localStorage.setItem('aa.ids', JSON.stringify(state.ids));
+  localStorage.setItem('aa.hide', state.hide ? '1' : '0');
+  localStorage.setItem('aa.sema', state.sema ? '1' : '0');
+  localStorage.setItem('aa.semaCfg', JSON.stringify(state.semaCfg));
+  localStorage.setItem('aa.breakdown', state.breakdown);
+};
+
+function renderSemaControls() {
+  $('sema').setAttribute('aria-pressed', String(state.sema));
+  $('sema').textContent = state.sema ? 'Semáforo: prendido' : 'Semáforo: apagado';
+  $('semaAdj').style.display = state.sema ? '' : 'none';
+  $('legend').style.display = state.sema ? '' : 'none';
+  if (!state.sema) $('semCfg').classList.remove('show');
+  for (const inp of $('semCfg').querySelectorAll('input[data-k]')) inp.value = state.semaCfg[inp.dataset.k];
+}
+
+// ---- Selector de varias cuentas ----
+let acctDraft = null; // Set de IDs tildados mientras el panel está abierto
+const allAccIds = () => accIndex.flatMap((p) => p.accounts.map((a) => a.id));
+
+function accountLabel() {
+  const ids = state.ids;
+  if (!ids.length) return 'Todas las cuentas';
+  if (ids.length === 1) {
+    const a = accIndex.flatMap((p) => p.accounts).find((x) => x.id === ids[0]);
+    return a ? `${a.name} · ${a.currency}` : '1 cuenta';
+  }
+  const set = new Set(ids);
+  const p = accIndex.find((x) => x.accounts.length === set.size && x.accounts.every((a) => set.has(a.id)));
+  return p ? `Todo ${p.name}` : `${ids.length} cuentas`;
+}
+
+function renderAccountSelect() {
+  // Descarta IDs guardados que ya no existen (por ejemplo, una cuenta cerrada).
+  const valid = new Set(allAccIds());
+  const kept = state.ids.filter((id) => valid.has(id));
+  if (kept.length !== state.ids.length) { state.ids = kept.length === valid.size ? [] : kept; save(); }
+  $('account').innerHTML = `<span class="lbl">${esc(accountLabel())}</span><span class="caret">▾</span>`;
+}
+
+function renderAccountPop() {
+  const q = $('acctQ').value.trim().toLowerCase();
+  const html = accIndex.map((p) => {
+    const accs = p.accounts.filter((a) => !q || a.name.toLowerCase().includes(q) || p.name.toLowerCase().includes(q));
+    if (!accs.length) return '';
+    const n = p.accounts.filter((a) => acctDraft.has(a.id)).length;
+    return `<div class="pg"><label class="opt pf"><input type="checkbox" data-p="${esc(p.id)}" ${n === p.accounts.length ? 'checked' : ''} ${n && n < p.accounts.length ? 'data-mixed="1"' : ''}>
+      <b>${esc(p.name)}</b><span class="muted">${n}/${p.accounts.length}</span></label>` +
+      accs.map((a) => `<label class="opt ac"><input type="checkbox" data-a="${esc(a.id)}" ${acctDraft.has(a.id) ? 'checked' : ''}>${esc(a.name)}<span class="badge">${esc(a.currency)}</span></label>`).join('') +
+      '</div>';
+  }).join('');
+  $('acctList').innerHTML = html || '<div class="muted" style="padding:8px">Ninguna cuenta coincide.</div>';
+  $('acctList').querySelectorAll('input[data-mixed]').forEach((x) => { x.indeterminate = true; });
+  const total = allAccIds().length;
+  $('acctCount').textContent = `${acctDraft.size} de ${total} seleccionada${total === 1 ? '' : 's'}`;
+  $('acctApply').disabled = acctDraft.size === 0;
+}
+
+function openAccountPop() {
+  acctDraft = new Set(state.ids.length ? state.ids : allAccIds());
+  $('acctQ').value = '';
+  renderAccountPop();
+  $('acctPop').classList.add('show');
+  $('account').setAttribute('aria-expanded', 'true');
+  $('acctQ').focus();
+}
+function closeAccountPop() {
+  $('acctPop').classList.remove('show');
+  $('account').setAttribute('aria-expanded', 'false');
+  acctDraft = null;
+}
+
+function renderHideButton() {
+  $('hide').setAttribute('aria-pressed', String(state.hide));
+  $('hide').textContent = state.hide ? 'Mostrar nombres' : 'Ocultar nombres';
+}
+
+// ---- Controles ----
+async function initPresets() {
+  const { presets, default: def } = await fetch('/api/presets').then((r) => r.json());
+  const sel = $('preset');
+  sel.innerHTML = Object.entries(presets).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('')
+    + '<option value="custom">Personalizado…</option>';
+  sel.value = def;
+}
+
+function query(refresh) {
+  const p = new URLSearchParams();
+  if ($('preset').value === 'custom') { p.set('since', $('since').value); p.set('until', $('until').value); }
+  else p.set('preset', $('preset').value);
+  if ($('onlyActive').checked) p.set('activos', '1');
+  if (state.ids.length) p.set('cuentas', state.ids.join(','));
+  if (state.hide) p.set('ocultar', '1');
+  if (state.breakdown) p.set('desglose', state.breakdown);
+  if (refresh) p.set('refresh', '1');
+  return p.toString();
+}
+
+async function load(refresh = false) {
+  if ($('preset').value === 'custom' && (!$('since').value || !$('until').value)) {
+    $('status').textContent = 'Elegí las dos fechas.';
+    return;
+  }
+  $('refresh').disabled = true;
+  $('status').textContent = 'Consultando a Meta…';
+  updateCsvHref();
+  try {
+    const res = await fetch('/api/report?' + query(refresh));
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error);
+    report = data;
+    await formulaReady.catch(() => {});
+    applyCustoms();
+    accIndex = report.accountIndex ?? [];
+    renderAccountSelect();
+    // Portfolios y cuentas arrancan desplegados la primera vez que aparecen.
+    for (const p of report.portfolios) {
+      if (!seen.has(p.id)) { seen.add(p.id); open.add(p.id); }
+      for (const a of p.accounts) if (!seen.has(a.id)) { seen.add(a.id); open.add(a.id); }
+    }
+    $('status').textContent = `${report.period.label} · ${new Date(report.generatedAt).toLocaleTimeString('es-AR')}${report.cached ? ' (caché)' : ''}`;
+    render();
+  } catch (e) {
+    $('status').textContent = '';
+    $('errors').textContent = 'Error: ' + e.message;
+    $('tbody').innerHTML = '';
+  } finally {
+    $('refresh').disabled = false;
+  }
+}
+
+// ---- Render ----
+function renderKpis() {
+  // Línea corta que se ve con el resumen colapsado.
+  $('sumMini').innerHTML = report.totals.map((t) => { const m = t.metrics, c = t.currency;
+    return `${money(m.spend, c)} gastado · ${F0.format(m.purchases)} compras · ROAS ${m.roas == null ? '—' : F2.format(m.roas)}`; }).join('  |  ');
+  const items = [];
+  for (const t of report.totals) {
+    const m = t.metrics, c = t.currency, suf = report.totals.length > 1 ? ` (${c})` : '';
+    items.push(['Gasto' + suf, money(m.spend, c)], ['Compras' + suf, F0.format(m.purchases)],
+      ['Valor compras' + suf, money(m.revenue, c)], ['ROAS' + suf, m.roas == null ? '—' : F2.format(m.roas), semaClass('roas', m.roas)],
+      ['CPA' + suf, m.cpa == null ? '—' : money(m.cpa, c)], ['CTR' + suf, m.ctr == null ? '—' : F2.format(m.ctr) + '%', semaClass('ctr', m.ctr)]);
+  }
+  $('kpis').innerHTML = items.map(([l, v, cls]) => `<div class="kpi"><div class="l">${esc(l)}</div><div class="v">${semaWrap(cls, esc(v))}</div></div>`).join('');
+}
+
+// Etapas del embudo: métrica, nombre, nombre del costo por etapa.
+const FUNNEL = [
+  ['impressions', 'Impresiones', null],
+  ['clicks', 'Clics en enlace', 'CPC'],
+  ['landing_page_views', 'Visitas a la página', 'Costo por visita'],
+  ['add_to_cart', 'Agregados al carrito', 'Costo por carrito'],
+  ['initiate_checkout', 'Pagos iniciados', 'Costo por checkout'],
+  ['purchases', 'Compras', 'CPA'],
+];
+const pct = (v) => (v == null ? '—' : F2.format(v) + '%');
+
+function renderFunnel() {
+  const totals = report.totals.filter((t) => t.metrics.impressions > 0);
+  $('funnel').innerHTML = totals.map((t) => {
+    const m = t.metrics, cur = t.currency;
+    const parts = [];
+    let prev = null; // última etapa con datos
+    // Se ocultan las etapas que no se miden: en 0 pero con alguna etapa posterior con datos (ej. sin evento de carrito).
+    const stages = FUNNEL.filter(([key], i) => (m[key] || 0) > 0 || !FUNNEL.slice(i + 1).some(([k]) => (m[k] || 0) > 0));
+    stages.forEach(([key, label, costLabel], i) => {
+      const v = m[key] || 0;
+      if (i > 0) {
+        const rate = prev ? (v / prev.v) * 100 : null;
+        parts.push(`<div class="step"><div class="rate">${pct(rate)}</div><div class="from">de ${esc(prev ? prev.label.toLowerCase() : '—')}</div><div class="arrow">→</div></div>`);
+      }
+      const cost = costLabel
+        ? `${esc(costLabel)}: ${v ? money(m.spend / v, cur) : '—'}`
+        : `CPM: ${m.cpm == null ? '—' : money(m.cpm, cur)}`;
+      parts.push(`<div class="stage"><div class="l">${esc(label)}</div><div class="v">${F0.format(v)}</div><div class="c">${cost}</div></div>`);
+      if (v > 0) prev = { v, label };
+    });
+    const clickToBuy = m.clicks ? (m.purchases / m.clicks) * 100 : null;
+    const lpToBuy = m.landing_page_views ? (m.purchases / m.landing_page_views) * 100 : null;
+    return `<div class="funnel-box"><div class="funnel-h">Embudo de conversión${totals.length > 1 ? ` (${esc(cur)})` : ''}
+      <span class="muted"> · clic → compra: ${pct(clickToBuy)} · visita → compra: ${pct(lpToBuy)}</span></div>
+      <div class="funnel-row">${parts.join('')}</div></div>`;
+  }).join('');
+}
+
+function sortVal(n) {
+  if (sortKey === 'status') return n.active ? 1 : 0;
+  if (sortKey === 'budget') return n.budget?.amount ?? -Infinity;
+  if (sortKey === 'role') return { tof: 3, mixto: 2, bof: 1 }[roleOf(n)] ?? 0;
+  return n.metrics?.[sortKey] ?? -Infinity;
+}
+function sorted(list) {
+  return [...list].sort((a, b) => (sortVal(a) - sortVal(b)) * sortDir);
+}
+
+const matches = (name, q) => !q || String(name).toLowerCase().includes(q);
+
+// ---- Desglose por día ----
+const dayFmt = new Intl.DateTimeFormat('es-AR', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' });
+const dayLabel = (iso) => {
+  const s = dayFmt.format(new Date(iso + 'T12:00:00'));
+  return s[0].toUpperCase() + s.slice(1);
+};
+// Fecha local de hoy en formato YYYY-MM-DD (igual que date_start de Meta), para resaltar la fila del día actual.
+const todayISO = () => { const n = new Date(); return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`; };
+/** Devuelve la fila de la entidad seguida de una fila por día (cada día se compara en el semáforo con el total del período). */
+function dayRows(lv, cur, days, periodMetrics, mainRow) {
+  if (!days?.length) return mainRow;
+  const pad = `<span style="width:${depthOf(lv) * 16 + 44}px;flex:none"></span>`;
+  const rows = days.map((d) => {
+    const cells = COLUMNS.map((c) => `<td>${c.t === 'status' || c.t === 'budget' ? '' : fmt(c, d.metrics[c.key], cur, { metrics: d.metrics }, periodMetrics)}</td>`).join('');
+    const isToday = d.date === todayISO();
+    return `<tr class="day lv${lv}d${isToday ? ' today' : ''}"><td><div class="name">${pad}<span class="t">${esc(dayLabel(d.date))}${isToday ? '<span class="hoy">HOY</span>' : ''}</span></div></td>${cells}</tr>`;
+  });
+  return mainRow + rows.join('');
+}
+
+// Niveles visibles (1 cuenta, 2 campaña, 3 anuncio). Ocultar un nivel no oculta los de abajo.
+const levels = { 1: true, 2: true, 3: true, ...JSON.parse(localStorage.getItem('aa.levels') || '{}') };
+const depthOf = (lv) => [1, 2].filter((k) => k < lv && levels[k]).length;
+
+function row({ id, lv, name, sub, metrics, cur, hasKids, badge, badgeCls, thumb, inactive, node, ref }) {
+  const tog = hasKids ? `<span class="tog" data-id="${esc(id)}">${open.has(id) ? '▾' : '▸'}</span>` : '<span class="tog"></span>';
+  const pad = `<span style="width:${depthOf(lv) * 16}px;flex:none"></span>`;
+  const img = thumb ? `<img class="thumb" src="${esc(thumb)}" loading="lazy" alt="Ver creativo" title="Clic para agrandar" data-ad="${esc(id)}" data-name="${esc(name)}" data-sub="${esc(sub ?? '')}">` : '';
+  const cells = COLUMNS.map((c) => `<td class="${c.t === 'status' ? 'st' : ''}">${metrics ? fmt(c, metrics[c.key], cur, node, ref) : ''}</td>`).join('');
+  // Interruptor de estado (solo lectura, como referencia visual).
+  const sw = lv >= 2 ? `<span class="sw ${node?.active ? 'on' : ''}" title="${node?.active ? 'Activo' : 'Desactivado'} · solo lectura: se cambia en el Administrador de anuncios"></span>` : '';
+  return dayRows(lv, cur, report?.daily ? node?.days : null, metrics, `<tr class="lv${lv}${inactive ? ' inactive' : ''}"><td><div class="name">${pad}${tog}${sw}${img}<span class="t" title="${esc(name)}">${esc(name)}${sub ? `<span class="sub">${esc(sub)}</span>` : ''}</span>${lv >= 2 && !COLUMNS.some((c) => c.t === 'role') ? roleBadge(node) : ''}${badge ? `<span class="badge ${badgeCls ?? ''}">${esc(badge)}</span>` : ''}</div></td>${cells}</tr>`);
+}
+
+function budgetText(b, cur) {
+  if (!b) return '';
+  return `${money(b.amount, cur)} ${b.type}${b.level === 'conjuntos' ? ' (conjuntos)' : ''}`;
+}
+
+function render() {
+  $('errors').innerHTML = report.errors.length
+    ? `<b>${report.errors.length} cuenta(s) no se pudieron leer:</b><br>` + report.errors.map((e) => `${esc(e.account)} (${esc(e.id)}): ${esc(e.error)}`).join('<br>')
+    : '';
+  renderKpis();
+  renderFunnel();
+
+  $('thead').innerHTML = '<tr><th>Cuenta / Campaña / Anuncio</th>' +
+    COLUMNS.map((c) => `<th data-k="${c.key}" class="${c.key === sortKey ? 'sorted' : ''}">${esc(c.label)}<span class="arr">${c.key === sortKey ? (sortDir < 0 ? '↓' : '↑') : '⇅'}</span></th>`).join('') + '</tr>';
+
+  const q = $('q').value.trim().toLowerCase();
+  const rf = $('roleFilter').value; // filtro por rol: muestra solo esos anuncios, todo expandido
+  const totalOf = (cur) => report.totals.find((t) => t.currency === cur)?.metrics;
+  const out = [];
+  // Sin nivel portfolio: las cuentas van arriba de todo, ordenadas juntas (el portfolio queda en el subtítulo).
+  const accounts = report.portfolios.flatMap((p) => p.accounts.map((a) => ({ ...a, p })));
+  const accRows = out;
+  for (const a of sorted(accounts)) {
+    const p = a.p;
+    {
+      const campRows = [];
+      for (const c of sorted(a.campaigns)) {
+        const ads = sorted(c.ads).filter((ad) => (matches(ad.name, q) || matches(c.name, q) || matches(a.name, q) || matches(p.name, q)) && (!rf || roleOf(ad) === rf));
+        if (rf && !ads.length) continue;
+        if (q && !ads.length && !matches(c.name, q) && !matches(a.name, q) && !matches(p.name, q)) continue;
+        const cSub = [levels[1] ? null : a.name, c.objective?.replace('OUTCOME_', '').toLowerCase()].filter(Boolean).join(' · ');
+        if (levels[2]) campRows.push(row({ id: c.id, lv: 2, name: c.name, sub: cSub,
+          metrics: c.metrics, cur: a.currency, hasKids: levels[3] && ads.length > 0, inactive: !c.active, node: c, ref: a.metrics }));
+        if (levels[3] && (open.has(c.id) || q || rf || !levels[2])) {
+          for (const ad of ads) {
+            const adSub = levels[2] ? ad.adset : [levels[1] ? null : a.name, c.name, ad.adset].filter(Boolean).join(' · ');
+            campRows.push(row({ id: ad.id, lv: 3, name: ad.name, sub: adSub, metrics: ad.metrics,
+              cur: a.currency, thumb: ad.thumbnail, inactive: !ad.active, node: { ...ad, isAd: true, cbo: c.budget?.level === 'campaña' }, ref: c.metrics }));
+          }
+        }
+      }
+      if ((q || rf) && !campRows.length && !matches(a.name, q) && !matches(p.name, q)) continue;
+      if (levels[1]) accRows.push(row({ id: a.id, lv: 1, name: a.name, sub: a.error ? 'Error al leer la cuenta' : `${p.name} · ${a.campaigns.filter((c) => c.active).length} activa(s) de ${a.campaigns.length} campaña(s)`,
+        metrics: a.error ? null : a.metrics, cur: a.currency, hasKids: (levels[2] || levels[3]) && a.campaigns.length > 0, badge: a.currency, node: { metrics: a.metrics, days: a.days }, ref: totalOf(a.currency) }));
+      if (open.has(a.id) || q || rf || !levels[1]) accRows.push(...campRows);
+    }
+  }
+  $('tbody').innerHTML = out.join('') || `<tr><td colspan="${COLUMNS.length + 1}" class="empty">No hay campañas con gasto ni activas en este período.</td></tr>`;
+
+  // Fila de totales fija abajo, como "Resultados de N campañas" en el Administrador de anuncios.
+  const nCamps = report.portfolios.reduce((n, p) => n + p.accounts.reduce((k, a) => k + a.campaigns.length, 0), 0);
+  $('tfoot').innerHTML = report.totals.map((t) => {
+    const label = `Resultados de ${F0.format(nCamps)} campaña${nCamps === 1 ? '' : 's'}${report.totals.length > 1 ? ` · ${t.currency}` : ''}`;
+    const cells = COLUMNS.map((c) => `<td>${c.t === 'status' || c.t === 'budget' ? '' : fmt(c, t.metrics[c.key], t.currency, { metrics: t.metrics })}</td>`).join('');
+    return `<tr><td>${esc(label)}<span class="sub">Total · ${esc(report.period.label)}</span></td>${cells}</tr>`;
+  }).join('');
+}
+
+// ---- Eventos ----
+$('tbody').addEventListener('click', (e) => {
+  const t = e.target.closest('.tog[data-id]');
+  if (!t) return;
+  const id = t.dataset.id;
+  open.has(id) ? open.delete(id) : open.add(id);
+  render();
+});
+// ---- Vistas de columnas ----
+function updateCsvHref() {
+  const cols = currentView().cols.filter((k) => k !== 'status' && k !== 'budget'); // esos dos siempre van como texto
+  $('csv').href = '/api/report.csv?' + query(false) + '&cols=' + cols.join(',') + customParam();
+}
+// ---- Exportar a Google Sheets ----
+let toastTimer;
+function toast(html, ms = 0) {
+  $('toast').innerHTML = html + '<button class="x" title="Cerrar" onclick="this.parentNode.classList.remove(\'show\')">×</button>';
+  $('toast').classList.add('show');
+  clearTimeout(toastTimer);
+  if (ms) toastTimer = setTimeout(() => $('toast').classList.remove('show'), ms);
+}
+$('sheets').addEventListener('click', async () => {
+  const cols = currentView().cols.filter((k) => k !== 'status' && k !== 'budget');
+  const btn = $('sheets');
+  btn.disabled = true;
+  btn.textContent = 'Exportando…';
+  try {
+    const qs = query(false) + '&cols=' + cols.join(',') + '&vista=' + encodeURIComponent(currentView().name) + customParam();
+    const res = await fetch('/api/export/sheets?' + qs, { method: 'POST', headers: { 'X-Ads-Analizer': '1' } });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error);
+    toast(`✔ Exportado a la pestaña <b>${esc(data.sheet)}</b> (${F0.format(data.rows)} filas). <a href="${esc(data.url)}" target="_blank" rel="noopener">Abrir planilla ↗</a>`);
+  } catch (e) {
+    toast(`<span class="danger">No se pudo exportar:</span> ${esc(e.message)}`);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Exportar a Google Sheets';
+  }
+});
+
+function renderViewSelect() {
+  const opt = (v) => `<option value="${esc(v.id)}">${esc(v.name)}</option>`;
+  $('view').innerHTML = `<optgroup label="De fábrica">${BUILTIN_VIEWS.map(opt).join('')}</optgroup>` +
+    (userViews.length ? `<optgroup label="Mis vistas">${userViews.map(opt).join('')}</optgroup>` : '') +
+    '<option value="__new">+ Crear vista nueva…</option>';
+  $('view').value = currentView().id;
+}
+function applyView(id) {
+  viewId = id;
+  COLUMNS = colsOf(currentView());
+  saveViews();
+  renderViewSelect();
+  updateCsvHref();
+  if (report) render();
+}
+
+let draft = null; // { id, name, cols, builtin }
+function openEditor(view, asNew = false) {
+  draft = asNew
+    ? { id: null, name: view ? `Copia de ${view.name}` : 'Mi vista', cols: [...(view?.cols ?? ['status', 'spend'])] }
+    : { id: view.id, name: view.name, cols: [...view.cols], builtin: view.builtin };
+  const editable = draft.id && !draft.builtin;
+  $('veName').value = draft.builtin ? `Copia de ${draft.name}` : draft.name;
+  $('veSave').style.display = editable ? '' : 'none';
+  $('veDelete').style.display = editable ? '' : 'none';
+  $('veSaveNew').className = editable ? '' : 'primary';
+  $('veFilter').value = '';
+  renderEditor();
+  $('ve').classList.add('show');
+  $('veName').focus();
+}
+function renderEditor() {
+  const q = $('veFilter').value.trim();
+  const groups = [...new Set(CATALOG.map((c) => c.g))];
+  $('veAvail').innerHTML = groups.map((g) => {
+    const items = CATALOG.filter((c) => c.g === g && (!q || metricMatch(c.label, q)));
+    if (!items.length) return '';
+    return `<h4>${esc(g)}</h4>` + items.map((c) =>
+      `<label class="opt"><input type="checkbox" data-k="${c.key}" ${draft.cols.includes(c.key) ? 'checked' : ''}>${esc(c.label)}${c.custom ? `<button type="button" class="ed" data-edit="${c.key}" title="Editar fórmula">✎ editar</button>` : ''}</label>`).join('');
+  }).join('') || '<div class="muted">Ninguna métrica coincide.</div>';
+  $('veAvail').insertAdjacentHTML('afterbegin', '<button type="button" class="addc" id="cmNew">+ Crear métrica personalizada</button>');
+  $('veCount').textContent = `${draft.cols.length} columna${draft.cols.length === 1 ? '' : 's'} seleccionada${draft.cols.length === 1 ? '' : 's'}`;
+  $('veList').innerHTML = draft.cols.map((k, i) => `<li draggable="true" data-i="${i}"><span class="grip">⋮⋮</span>
+    <span class="lbl">${esc(BY_KEY[k]?.label ?? k)}</span>
+    <button data-a="up" title="Subir" ${i === 0 ? 'disabled' : ''}>↑</button>
+    <button data-a="down" title="Bajar" ${i === draft.cols.length - 1 ? 'disabled' : ''}>↓</button>
+    <button data-a="rm" title="Quitar">×</button></li>`).join('');
+}
+function closeEditor() { $('ve').classList.remove('show'); draft = null; renderViewSelect(); }
+function commitDraft(asNew) {
+  const name = $('veName').value.trim();
+  if (!name) { $('veName').focus(); return; }
+  if (!draft.cols.length) { alertInline('Elegí al menos una métrica.'); return; }
+  if (asNew || !draft.id || draft.builtin) {
+    const v = { id: 'u:' + Date.now().toString(36), name, cols: draft.cols };
+    userViews.push(v);
+    draft = null;
+    $('ve').classList.remove('show');
+    return applyView(v.id);
+  }
+  const v = userViews.find((x) => x.id === draft.id);
+  Object.assign(v, { name, cols: draft.cols });
+  draft = null;
+  $('ve').classList.remove('show');
+  applyView(v.id);
+}
+const alertInline = (msg) => { $('veCount').textContent = msg; $('veCount').classList.add('danger'); setTimeout(() => $('veCount').classList.remove('danger'), 1500); };
+
+$('view').addEventListener('change', () => {
+  if ($('view').value === '__new') return openEditor(null, true);
+  applyView($('view').value);
+});
+$('viewEdit').addEventListener('click', () => openEditor(currentView()));
+$('veFilter').addEventListener('input', renderEditor);
+$('breakdown').value = state.breakdown;
+$('breakdown').addEventListener('change', () => {
+  state.breakdown = $('breakdown').value;
+  save();
+  load();
+});
+$('veAvail').addEventListener('change', (e) => {
+  const k = e.target.dataset.k;
+  if (!k) return;
+  draft.cols = e.target.checked ? [...draft.cols, k] : draft.cols.filter((x) => x !== k);
+  renderEditor();
+});
+$('veList').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-a]');
+  if (!b) return;
+  const i = Number(b.closest('li').dataset.i), c = draft.cols;
+  if (b.dataset.a === 'rm') c.splice(i, 1);
+  else { const j = b.dataset.a === 'up' ? i - 1 : i + 1; [c[i], c[j]] = [c[j], c[i]]; }
+  renderEditor();
+});
+let dragI = null;
+$('veList').addEventListener('dragstart', (e) => { const li = e.target.closest('li'); dragI = Number(li.dataset.i); li.classList.add('drag'); e.dataTransfer.effectAllowed = 'move'; });
+$('veList').addEventListener('dragend', () => { dragI = null; renderEditor(); });
+$('veList').addEventListener('dragover', (e) => {
+  const li = e.target.closest('li');
+  if (!li || dragI == null) return;
+  e.preventDefault();
+  $('veList').querySelectorAll('li.over').forEach((x) => x.classList.remove('over'));
+  li.classList.add('over');
+});
+$('veList').addEventListener('drop', (e) => {
+  const li = e.target.closest('li');
+  if (!li || dragI == null) return;
+  e.preventDefault();
+  const to = Number(li.dataset.i);
+  const [k] = draft.cols.splice(dragI, 1);
+  draft.cols.splice(to, 0, k);
+  dragI = null;
+  renderEditor();
+});
+$('veSave').addEventListener('click', () => commitDraft(false));
+$('veSaveNew').addEventListener('click', () => commitDraft(true));
+$('veCancel').addEventListener('click', closeEditor);
+$('veDelete').addEventListener('click', () => {
+  userViews = userViews.filter((v) => v.id !== draft.id);
+  draft = null;
+  $('ve').classList.remove('show');
+  applyView(BUILTIN_VIEWS[0].id);
+});
+$('ve').addEventListener('click', (e) => { if (e.target === $('ve')) closeEditor(); });
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return;
+  if ($('cm').classList.contains('show')) return closeCustom();
+  if ($('ve').classList.contains('show')) closeEditor();
+});
+
+// ---- Editor de métricas personalizadas ----
+let cmEditing = null; // key de la que se edita, o null si es nueva
+function openCustom(key = null) {
+  const c = customs.find((x) => x.key === key);
+  cmEditing = c ? c.key : null;
+  $('cmTitle').textContent = c ? 'Editar métrica personalizada' : 'Nueva métrica personalizada';
+  $('cmName').value = c?.label ?? '';
+  $('cmFormula').value = c?.formula ?? '';
+  $('cmType').value = c?.t ?? 'money';
+  $('cmDelete').style.display = c ? '' : 'none';
+  $('cmSearch').value = '';
+  renderChips();
+  $('cm').classList.add('show');
+  previewCustom();
+  $('cmName').focus();
+}
+/** Botones de métricas del editor de fórmulas, agrupados y filtrados por el buscador. */
+function renderChips() {
+  const q = $('cmSearch').value.trim();
+  const list = BASE_METRICS().filter((m) => !q || metricMatch(m.label, q));
+  const groups = [...new Set(list.map((m) => m.g))];
+  $('cmChips').innerHTML = groups.map((g) => `<div class="cg"><span class="cgt">${esc(g)}</span>` +
+    list.filter((m) => m.g === g).map((m) => `<button type="button" data-l="${esc(m.label)}">${esc(m.label)}</button>`).join('') + '</div>').join('')
+    || '<span class="muted" style="font-size:12px">Ninguna métrica coincide.</span>';
+}
+function closeCustom() { $('cm').classList.remove('show'); cmEditing = null; }
+function insertAtCursor(text) {
+  const ta = $('cmFormula'), a = ta.selectionStart ?? ta.value.length, b = ta.selectionEnd ?? a;
+  ta.value = ta.value.slice(0, a) + text + ta.value.slice(b);
+  ta.focus();
+  ta.selectionStart = ta.selectionEnd = a + text.length;
+  previewCustom();
+}
+/** Valida la fórmula y muestra cuánto da con el total actual. Devuelve la expresión con claves o null. */
+function previewCustom() {
+  const f = $('cmFormula').value.trim();
+  if (!f) { $('cmPreview').innerHTML = '<span class="muted">Escribí la fórmula o armala con los botones.</span>'; return null; }
+  try {
+    const expr = toExpr(f);
+    const fn = F.compileFormula(expr);
+    const t = report?.totals?.[0];
+    const v = t ? fn(t.metrics) : null;
+    const col = { key: '_', t: $('cmType').value };
+    $('cmPreview').innerHTML = t ? `✔ Con el total del período da: <b>${v == null ? '— (sin dato o división por cero)' : fmt(col, v, t.currency, null, null)}</b>` : '✔ Fórmula válida';
+    return expr;
+  } catch (e) {
+    $('cmPreview').innerHTML = `<span class="danger">${esc(e.message)}</span>`;
+    return null;
+  }
+}
+function saveCustom() {
+  const label = $('cmName').value.trim();
+  if (!label) { $('cmName').focus(); return; }
+  const expr = previewCustom();
+  if (!expr) { $('cmFormula').focus(); return; }
+  const data = { label, formula: $('cmFormula').value.trim(), expr, t: $('cmType').value };
+  let key = cmEditing;
+  if (key) Object.assign(customs.find((x) => x.key === key), data);
+  else { key = 'x_' + Date.now().toString(36); customs.push({ key, ...data }); }
+  saveCustoms();
+  registerCustoms();
+  if (draft && !cmEditing && !draft.cols.includes(key)) draft.cols.push(key); // la nueva se suma a la vista que se está editando
+  closeCustom();
+  if (draft) renderEditor();
+  applyCustoms();
+  updateCsvHref();
+  if (report) render();
+}
+function deleteCustom() {
+  const key = cmEditing;
+  if (!key) return;
+  customs = customs.filter((x) => x.key !== key);
+  for (const v of userViews) v.cols = v.cols.filter((k) => k !== key);
+  if (draft) draft.cols = draft.cols.filter((k) => k !== key);
+  saveCustoms();
+  saveViews();
+  registerCustoms();
+  closeCustom();
+  if (draft) renderEditor();
+  updateCsvHref();
+  if (report) render();
+}
+$('veAvail').addEventListener('click', (e) => {
+  if (e.target.id === 'cmNew') return openCustom();
+  const ed = e.target.closest('[data-edit]');
+  if (ed) { e.preventDefault(); openCustom(ed.dataset.edit); }
+});
+$('cmChips').addEventListener('click', (e) => { const b = e.target.closest('[data-l]'); if (b) insertAtCursor(`[${b.dataset.l}]`); });
+$('cmSearch').addEventListener('input', renderChips);
+$('cmSearch').addEventListener('keydown', (e) => {
+  // Enter suma la primera métrica que coincide con la búsqueda.
+  if (e.key !== 'Enter') return;
+  e.preventDefault();
+  const b = $('cmChips').querySelector('[data-l]');
+  if (b) { insertAtCursor(`[${b.dataset.l}]`); $('cmSearch').value = ''; renderChips(); }
+});
+$('cmOps').addEventListener('click', (e) => { const b = e.target.closest('[data-op]'); if (b) insertAtCursor(b.dataset.op); });
+$('cmFormula').addEventListener('input', previewCustom);
+$('cmType').addEventListener('change', previewCustom);
+$('cmSave').addEventListener('click', saveCustom);
+$('cmCancel').addEventListener('click', closeCustom);
+$('cmDelete').addEventListener('click', deleteCustom);
+$('cm').addEventListener('click', (e) => { if (e.target.id === 'cm') closeCustom(); });
+
+// ---- Creativo en grande ----
+let lbToken = 0;
+function closeLightbox() {
+  lbToken++;
+  $('lb').classList.remove('show');
+  $('lbImg').removeAttribute('src');
+}
+async function openLightbox(el) {
+  const token = ++lbToken;
+  $('lbName').innerHTML = `${esc(el.dataset.name)}${el.dataset.sub ? `<span class="s">${esc(el.dataset.sub)}</span>` : ''}`;
+  $('lbImg').src = el.src; // la miniatura mientras carga la grande
+  $('lbPlay').style.display = 'none';
+  $('lbLink').style.display = 'none';
+  $('lbMsg').textContent = 'Cargando…';
+  $('lb').classList.add('show');
+  try {
+    const res = await fetch('/api/creative?ad=' + encodeURIComponent(el.dataset.ad));
+    const c = await res.json();
+    if (!res.ok) throw new Error(c.error);
+    if (token !== lbToken) return;
+    if (c.image) {
+      const big = new Image();
+      big.onload = () => { if (token === lbToken) { $('lbImg').src = c.image; $('lbMsg').textContent = c.isVideo ? 'Video: tocá ▶ para verlo en Meta' : ''; } };
+      big.onerror = () => { if (token === lbToken) $('lbMsg').textContent = 'No se pudo cargar la imagen grande'; };
+      big.src = c.image;
+    } else $('lbMsg').textContent = '';
+    if (c.link) { $('lbLink').href = c.link; $('lbLink').style.display = ''; }
+    if (c.isVideo && c.link) { $('lbPlay').href = c.link; $('lbPlay').style.display = ''; }
+  } catch (e) {
+    if (token === lbToken) $('lbMsg').textContent = 'Error: ' + e.message;
+  }
+}
+$('tbody').addEventListener('click', (e) => {
+  const t = e.target.closest('img.thumb[data-ad]');
+  if (t) openLightbox(t);
+});
+$('lb').addEventListener('click', (e) => { if (e.target === $('lb') || e.target.closest('#lbClose')) closeLightbox(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('lb').classList.contains('show')) closeLightbox(); });
+
+$('thead').addEventListener('click', (e) => {
+  const k = e.target.closest('th[data-k]')?.dataset.k;
+  if (!k) return;
+  sortDir = k === sortKey ? -sortDir : -1;
+  sortKey = k;
+  render();
+});
+$('preset').addEventListener('change', () => {
+  $('custom').style.display = $('preset').value === 'custom' ? 'inline-flex' : 'none';
+  if ($('preset').value !== 'custom') load();
+});
+$('since').addEventListener('change', () => load());
+$('until').addEventListener('change', () => load());
+$('refresh').addEventListener('click', () => load(true));
+$('onlyActive').addEventListener('change', () => load());
+$('account').addEventListener('click', () => ($('acctPop').classList.contains('show') ? closeAccountPop() : openAccountPop()));
+$('acctQ').addEventListener('input', renderAccountPop);
+$('acctList').addEventListener('change', (e) => {
+  const t = e.target;
+  if (t.dataset.a) t.checked ? acctDraft.add(t.dataset.a) : acctDraft.delete(t.dataset.a);
+  if (t.dataset.p) {
+    const p = accIndex.find((x) => x.id === t.dataset.p);
+    for (const a of p?.accounts ?? []) t.checked ? acctDraft.add(a.id) : acctDraft.delete(a.id);
+  }
+  renderAccountPop();
+});
+$('acctAll').addEventListener('click', () => { acctDraft = new Set(allAccIds()); renderAccountPop(); });
+$('acctNone').addEventListener('click', () => { acctDraft = new Set(); renderAccountPop(); });
+$('acctApply').addEventListener('click', () => {
+  const ids = [...acctDraft];
+  state.ids = ids.length === allAccIds().length ? [] : ids; // todas = sin filtro
+  closeAccountPop();
+  save();
+  renderAccountSelect();
+  load();
+});
+document.addEventListener('click', (e) => {
+  if ($('acctPop').classList.contains('show') && !e.target.closest('#acctWrap')) closeAccountPop();
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('acctPop').classList.contains('show')) closeAccountPop(); });
+$('hide').addEventListener('click', () => {
+  state.hide = !state.hide;
+  save();
+  renderHideButton();
+  load();
+});
+$('q').addEventListener('input', () => report && render());
+$('roleFilter').addEventListener('change', () => report && render());
+// Resumen de arriba (tarjetas + embudo) colapsable; se recuerda.
+const setSummary = (on) => {
+  document.body.classList.toggle('sum-off', !on);
+  $('sumBar').setAttribute('aria-expanded', String(on));
+  localStorage.setItem('aa.summary', on ? '1' : '0');
+};
+setSummary(localStorage.getItem('aa.summary') !== '0');
+const paintLevels = () => document.querySelectorAll('.lvl').forEach((b) => b.setAttribute('aria-pressed', String(levels[b.dataset.l])));
+paintLevels();
+document.querySelectorAll('.lvl').forEach((b) => b.addEventListener('click', () => {
+  const l = b.dataset.l;
+  if (levels[l] && Object.values(levels).filter(Boolean).length === 1) return; // siempre queda al menos un nivel
+  levels[l] = !levels[l];
+  localStorage.setItem('aa.levels', JSON.stringify(levels));
+  paintLevels();
+  if (report) render();
+}));
+$('sumBar').addEventListener('click', () => setSummary(document.body.classList.contains('sum-off')));
+$('expandAll').addEventListener('click', () => {
+  report?.portfolios.forEach((p) => { open.add(p.id); p.accounts.forEach((a) => { open.add(a.id); a.campaigns.forEach((c) => open.add(c.id)); }); });
+  render();
+});
+$('collapseAll').addEventListener('click', () => {
+  open.clear();
+  report?.portfolios.forEach((p) => open.add(p.id));
+  render();
+});
+
+$('sema').addEventListener('click', () => {
+  state.sema = !state.sema;
+  save();
+  renderSemaControls();
+  if (report) render();
+});
+$('semaAdj').addEventListener('click', () => $('semCfg').classList.toggle('show'));
+$('semCfg').addEventListener('input', (e) => {
+  const k = e.target.dataset?.k;
+  const v = Number(e.target.value);
+  if (!k || e.target.value === '' || !Number.isFinite(v)) return;
+  state.semaCfg[k] = v;
+  save();
+  if (report) render();
+});
+$('semaReset').addEventListener('click', () => {
+  state.semaCfg = { ...SEMA_DEFAULTS };
+  save();
+  renderSemaControls();
+  if (report) render();
+});
+
+renderHideButton();
+renderSemaControls();
+renderViewSelect();
+initPresets().then(() => load());
+</script>
+</body>
+</html>
